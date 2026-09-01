@@ -134,11 +134,33 @@ basekit.addField({
       // 5. 上传得 file_token：FieldContext 无 app.token/tenantAccessToken，SDK uploadAttachments 不可用（action 场景专用）。
       //    改用手动调 upload_all（Bearer context.token；parent_node 按 baseToken -> baseURL 解析 -> baseID 兜底）
       const fileName = `${sanitizeFileName(gen.fullCode)}-label.png`;
-      const token = context.token as string | undefined;
+      let token = context.token as string | undefined;
+      // 本地调试回退：调试助手 context 无凭据（disableCredential），从 config.local.json 读真实 token。
+      // 该文件仅存在于开发者本机（gitignore 且不打入 output.zip），云端沙箱 require 失败自动走原逻辑，凭据不外泄。
+      if (!token) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const localCfg = require('../../../config.local.json');
+          token = localCfg.userAccessToken || localCfg.tenantAccessToken;
+          if (token) debugLog({ step: 'dev_credential_fallback' });
+        } catch {
+          /* 云端无此文件，忽略 */
+        }
+      }
       const baseUrlMatch = typeof context.baseURL === 'string'
         ? (context.baseURL as string).match(/\/base\/([A-Za-z0-9]+)/)?.[1]
         : undefined;
-      const parentNode = (context.baseToken as string) || baseUrlMatch || (context.baseID as string);
+      let parentNode = (context.baseToken as string) || baseUrlMatch || (context.baseID as string);
+      // 本地调试回退：调试 context 的 baseID 是内部 id 非 app_token，上传会失败，用 config.local.json 的 baseAppToken
+      if (token && (context.disableCredential || !context.baseToken)) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const localCfg = require('../../../config.local.json');
+          if (localCfg.baseAppToken) parentNode = localCfg.baseAppToken;
+        } catch {
+          /* 云端无此文件，忽略 */
+        }
+      }
       if (!token || !parentNode) {
         debugLog({ step: 'no_credential', hasToken: !!token, hasParent: !!parentNode });
         return { code: FieldCode.Error, data: [] };
