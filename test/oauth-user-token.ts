@@ -17,7 +17,7 @@ if (!cfg.appId || !cfg.appSecret) {
 // 注意：三个 base scope 需先在开发者后台「权限管理 > 用户身份权限」勾选（本应用后台已无旧版 bitable:app）
 const authUrl =
   `https://open.feishu.cn/open-apis/authen/v1/authorize?app_id=${cfg.appId}` +
-  `&redirect_uri=${encodeURIComponent(REDIRECT)}&scope=${encodeURIComponent('drive:drive base:field:read base:record:retrieve base:record:create')}&state=qr-test`;
+  `&redirect_uri=${encodeURIComponent(REDIRECT)}&scope=${encodeURIComponent('drive:drive base:field:read base:record:retrieve base:record:create base:record:delete')}&state=qr-test`;
 
 console.log('\n请在浏览器打开以下链接并同意授权：\n');
 console.log(authUrl, '\n');
