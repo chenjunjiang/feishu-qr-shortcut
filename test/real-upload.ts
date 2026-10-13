@@ -48,17 +48,25 @@ async function main() {
     console.log('使用 tenant_access_token（长度', accessToken.length, '）');
   }
 
-  // 2. 构造生产形态 context（FieldContext.token = 凭据；baseToken = 表格 app_token）
+  // 2. 构造生产形态 context（对齐 2026-10-13 凭据架构修复后的生产事实）：
+  //    - 无 token/baseToken（生产 context 不携带，凭据由平台托管）
+  //    - baseID 用假数字内部 id，确保 execute 不会偷用它当 parent_node
+  //    - fetch 模拟平台授权注入层：第三参 authId 命中声明授权时自动带 Bearer（生产由平台代理注入）
   const context = {
     logID: 'local-real-test',
-    token: accessToken,
-    baseToken: cfg.baseAppToken,
-    baseID: cfg.baseAppToken,
+    baseID: '7395539782238404612',
     tableID: cfg.tableId,
-    fetch: (url: string, init?: any) => fetch(url, init),
+    fetch: async (url: string, init?: any, authId?: string) => {
+      let finalInit = init;
+      if (authId) {
+        if (authId !== 'feishu_user_auth') throw new Error(`未声明的授权 id: ${authId}`);
+        finalInit = { ...init, headers: { ...(init?.headers || {}), Authorization: `Bearer ${accessToken}` } };
+      }
+      return fetch(url, finalInit);
+    },
   };
 
-  // 3. 三码型各跑一次完整闭环
+  // 3. 三码型各跑一次完整闭环（baseLink = 生产表单粘贴的表格链接，这里用裸 token 形态）
   const cases: Array<[string, string, string]> = [
     ['ean13', '400638133393', 'EAN-13'],
     ['code128', 'ABC-1234567890', 'Code128'],
@@ -68,7 +76,7 @@ async function main() {
   for (const [mode, text, label] of cases) {
     console.log(`\n=== ${label} (${mode}: ${text}) ===`);
     const result = await capturedExecute!(
-      { sourceField: [{ type: 'text', text }], mode, size: '400', errorCorrection: 'M' },
+      { sourceField: [{ type: 'text', text }], baseLink: cfg.baseAppToken, mode, size: '400', errorCorrection: 'M' },
       context,
     );
     console.log('返回 code:', result.code);

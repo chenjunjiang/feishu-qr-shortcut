@@ -91,6 +91,21 @@ export function validateEan13(text: string): ValidateResult {
   return { ok: true, normalized: d12, checkDigit: expected };
 }
 
+/** 提取多维表格 app_token：支持完整链接（.../base/TOKEN?table=...）或裸 token。
+ *  生产 context 只有 baseID（数字，官方明示无法定位具体表格），upload_all 的 parent_node
+ *  必须是 app_token（官方素材概述文档），只能由用户在配置表单粘贴表格链接获得 */
+export function extractAppToken(input: string): string | null {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return null;
+  const linkMatch = trimmed.match(/\/base\/([A-Za-z0-9]+)/);
+  if (linkMatch) return linkMatch[1];
+  // 裸 token：字母开头的字母数字串（app_token 形如 Pc9OpwAV4nLdU7lTy71t6Kabcef），排除纯数字 baseID；
+  // 显式拒绝飞书其他 id 约定前缀（tbl 表 / vew 视图 / rec 记录 / fld 字段），防用户误填
+  if (/^(tbl|vew|rec|fld)[A-Za-z0-9]*$/.test(trimmed)) return null;
+  if (/^[A-Za-z][A-Za-z0-9]{14,}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
 /** SingleSelect 表单值归一化：{value,label} 对象或字符串两形态（竞品 wwushi 踩坑点） */
 export function normalizeSelectValue(v: unknown): string {
   if (typeof v === 'object' && v !== null) {

@@ -8,6 +8,7 @@ import {
   ean13CheckDigit,
   normalizeSelectValue,
   sanitizeFileName,
+  extractAppToken,
 } from '../src/validation';
 
 describe('ean13CheckDigit（EAN-13 校验位：奇位×1 偶位×3 求和补 10 倍数）', () => {
@@ -177,5 +178,30 @@ describe('sanitizeFileName', () => {
   });
   it('URL 剥协议头保留可读性（真实沙箱暴露的问题）', () => {
     expect(sanitizeFileName('https://example.com/product/12345')).toBe('example.com-product-12345');
+  });
+});
+
+describe('extractAppToken（生产 parent_node 唯一来源）', () => {
+  it('完整表格链接：/base/TOKEN?table=... 提取 token', () => {
+    expect(extractAppToken('https://xxx.larkoffice.com/base/Pc9OpwAV4nLdU7lTy71tabc?table=tblG8WiF7PBVncAj&view=vew1')).toBe('Pc9OpwAV4nLdU7lTy71tabc');
+  });
+  it('feishu.cn 域名链接同样提取', () => {
+    expect(extractAppToken('https://xxx.feishu.cn/base/Abcdefgh12345678ijklmn?table=tbl1')).toBe('Abcdefgh12345678ijklmn');
+  });
+  it('裸 app_token（字母开头 15+ 位字母数字）直传', () => {
+    expect(extractAppToken('Pc9OpwAV4nLdU7lTy71tabc')).toBe('Pc9OpwAV4nLdU7lTy71tabc');
+  });
+  it('纯数字 baseID 拒绝（生产 context.baseID 是内部 id 无法定位表格）', () => {
+    expect(extractAppToken('7395539782238404612')).toBeNull();
+  });
+  it('表格 tbl 开头 id 拒绝（那是 tableID 不是 app_token）', () => {
+    expect(extractAppToken('tblG8WiF7PBVncAj')).toBeNull();
+  });
+  it('wiki 链接（非 /base/ 路径）拒绝，避免提取到错误 token', () => {
+    expect(extractAppToken('https://xxx.larkoffice.com/wiki/Xyz123Token')).toBeNull();
+  });
+  it('空串/null 安全返回 null', () => {
+    expect(extractAppToken('')).toBeNull();
+    expect(extractAppToken('   ')).toBeNull();
   });
 });

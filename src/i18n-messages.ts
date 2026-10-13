@@ -1,4 +1,4 @@
-// 三语文案（18 key 全集，上架硬要求：zh-CN / en-US / ja-JP）
+// 三语文案（22 key 全集，上架硬要求：zh-CN / en-US / ja-JP）
 // key 清单与 SPEC AC8 锁定一致；errorEanCheck 使用 {{expected}} 插值
 
 export interface I18nMessages {
@@ -25,6 +25,10 @@ export const messages: I18nMessages['messages'] = {
     errorFieldValueFormat: '不支持的字段值格式',
     uploadFailed: '附件上传失败，请重试',
     sizeInvalid: '尺寸配置无效',
+    authLabel: '飞书用户授权（上传生成的图片）',
+    baseLink: '多维表格链接',
+    baseLinkPlaceholder: '粘贴当前多维表格的链接（浏览器地址栏复制即可）',
+    baseLinkInvalid: '无法从多维表格链接中识别表格标识',
   },
   'en-US': {
     source: 'Source Field',
@@ -45,6 +49,10 @@ export const messages: I18nMessages['messages'] = {
     errorFieldValueFormat: 'Unsupported field value format',
     uploadFailed: 'Attachment upload failed, please retry',
     sizeInvalid: 'Invalid size configuration',
+    authLabel: 'Feishu User Authorization (upload generated images)',
+    baseLink: 'Base Link',
+    baseLinkPlaceholder: 'Paste the link of the current base (copy from browser address bar)',
+    baseLinkInvalid: 'Cannot recognize the base token from the link',
   },
   'ja-JP': {
     source: 'コンテンツフィールド',
@@ -65,5 +73,9 @@ export const messages: I18nMessages['messages'] = {
     errorFieldValueFormat: 'サポートされていないフィールド値の形式です',
     uploadFailed: '添付ファイルのアップロードに失敗しました。再試行してください',
     sizeInvalid: 'サイズ設定が無効です',
+    authLabel: 'Feishu ユーザー認証（生成画像のアップロード用）',
+    baseLink: 'Base リンク',
+    baseLinkPlaceholder: '現在の Base のリンクを貼り付け（ブラウザのアドレスバーからコピー）',
+    baseLinkInvalid: 'リンクから Base トークンを認識できません',
   },
 };

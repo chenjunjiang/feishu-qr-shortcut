@@ -1,4 +1,4 @@
-// i18n 三语完整性单测：18 key × 3 语，key 集合一致且无空值
+// i18n 三语完整性单测：22 key × 3 语，key 集合一致且无空值
 import { describe, it, expect } from 'vitest';
 import { messages } from '../src/i18n-messages';
 
@@ -7,10 +7,11 @@ const EXPECTED_KEYS = [
   'small', 'medium', 'large',
   'errorEmpty', 'errorTooLong', 'errorEanInvalid', 'errorEanCheck',
   'errorCode128Ascii', 'errorFieldValueFormat', 'uploadFailed', 'sizeInvalid',
+  'authLabel', 'baseLink', 'baseLinkPlaceholder', 'baseLinkInvalid',
 ];
 
 describe('i18n 三语完整性', () => {
-  it('三语 key 集合完全一致且等于 SPEC 锁定的 18 key', () => {
+  it('三语 key 集合完全一致且等于 SPEC 锁定的 22 key', () => {
     for (const lang of ['zh-CN', 'en-US', 'ja-JP'] as const) {
       const keys = Object.keys(messages[lang]).sort();
       expect(keys).toEqual([...EXPECTED_KEYS].sort());

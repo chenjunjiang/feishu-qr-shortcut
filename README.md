@@ -22,13 +22,14 @@
 - `@lark-opdev/block-basekit-server-api`（FaaS 字段捷径，Node.js + TypeScript）
 - `qrcode`（QR 生成）/ `bwip-js`（Code128 / EAN-13 生成）
 - 附件闭环：`drive/v1/medias/upload_all` 上传 → `batch_get_tmp_download_url` 换临时下载链接 → `attachment/url` 返回
+- 凭据架构：`addField` 声明 `authorizations`（feishu_user OAuth2），`context.fetch` 第三参由平台注入 user_access_token；上传 `parent_node` 的 app_token 由用户在配置表单粘贴表格链接提取（生产 context 无 token/baseToken，`baseID` 是无法定位表格的内部数字 id）
 
 ## 开发
 
 ```bash
 npm install
 npm start        # 本地调试服务（配合「字段捷径开发助手」插件）
-npm test         # vitest 单元测试（51 例）
+npm test         # vitest 单元测试（61 例）
 npm run pack     # 打包 output/output.zip（上架提交物）
 ```
 
