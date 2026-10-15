@@ -9,22 +9,17 @@
     "pack": "block-basekit-cli pack:field",
     "dev": "block-basekit-cli dev:field",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:real": "ts-node test/real-upload.ts",
-    "oauth": "ts-node test/oauth-user-token.ts"
+    "test": "vitest run"
   },
   "engines": {
     "node": "^14 || ^16 || ^18 || ^20 || ^22 || ^24"
   },
   "dependencies": {
-    "@lark-opdev/block-basekit-server-api": "1.0.6",
-    "qrcode": "1.5.4",
-    "bwip-js": "4.11.4"
+    "@lark-opdev/block-basekit-server-api": "1.0.6"
   },
   "devDependencies": {
     "@lark-opdev/block-basekit-cli": "1.0.5",
     "@types/node": "^18.0.0",
-    "@types/qrcode": "^1.5.0",
     "typescript": "^4.9.5",
     "vitest": "^1.6.1"
   }

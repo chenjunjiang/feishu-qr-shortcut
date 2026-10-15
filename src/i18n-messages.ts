@@ -1,5 +1,5 @@
-// 三语文案（22 key 全集，上架硬要求：zh-CN / en-US / ja-JP）
-// key 清单与 SPEC AC8 锁定一致；errorEanCheck 使用 {{expected}} 插值
+// 三语文案（17 key 全集，上架硬要求：zh-CN / en-US / ja-JP）
+// v4 render-url 架构：删 authLabel/baseLink 系/uploadFailed（授权+贴链接架构已废弃）；errorEanCheck 使用 {{expected}} 插值
 
 export interface I18nMessages {
   messages: Record<'zh-CN' | 'en-US' | 'ja-JP', Record<string, string>>;
@@ -23,12 +23,7 @@ export const messages: I18nMessages['messages'] = {
     errorEanCheck: 'EAN-13 校验位错误，末位应为 {{expected}}',
     errorCode128Ascii: 'Code128 仅支持英文字母、数字与英文符号',
     errorFieldValueFormat: '不支持的字段值格式',
-    uploadFailed: '附件上传失败，请重试',
     sizeInvalid: '尺寸配置无效',
-    authLabel: '飞书用户授权（上传生成的图片）',
-    baseLink: '多维表格链接',
-    baseLinkPlaceholder: '粘贴当前多维表格的链接（浏览器地址栏复制即可）',
-    baseLinkInvalid: '无法从多维表格链接中识别表格标识',
   },
   'en-US': {
     source: 'Source Field',
@@ -47,12 +42,7 @@ export const messages: I18nMessages['messages'] = {
     errorEanCheck: 'Invalid EAN-13 check digit, last digit should be {{expected}}',
     errorCode128Ascii: 'Code128 supports only letters, digits and ASCII symbols',
     errorFieldValueFormat: 'Unsupported field value format',
-    uploadFailed: 'Attachment upload failed, please retry',
     sizeInvalid: 'Invalid size configuration',
-    authLabel: 'Feishu User Authorization (upload generated images)',
-    baseLink: 'Base Link',
-    baseLinkPlaceholder: 'Paste the link of the current base (copy from browser address bar)',
-    baseLinkInvalid: 'Cannot recognize the base token from the link',
   },
   'ja-JP': {
     source: 'コンテンツフィールド',
@@ -71,11 +61,6 @@ export const messages: I18nMessages['messages'] = {
     errorEanCheck: 'EAN-13 チェックディジットが不正です。末桁は {{expected}} のはずです',
     errorCode128Ascii: 'Code128 は英数字と ASCII 記号のみ対応',
     errorFieldValueFormat: 'サポートされていないフィールド値の形式です',
-    uploadFailed: '添付ファイルのアップロードに失敗しました。再試行してください',
     sizeInvalid: 'サイズ設定が無効です',
-    authLabel: 'Feishu ユーザー認証（生成画像のアップロード用）',
-    baseLink: 'Base リンク',
-    baseLinkPlaceholder: '現在の Base のリンクを貼り付け（ブラウザのアドレスバーからコピー）',
-    baseLinkInvalid: 'リンクから Base トークンを認識できません',
   },
 };

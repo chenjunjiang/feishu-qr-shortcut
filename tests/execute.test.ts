@@ -1,13 +1,10 @@
-// execute 闭环单测：mock context 网络层（单测层允许 mock；沙箱层禁，见 docs/qa 计划）
-// 真生成（codes 真渲染）+ 假上传/假临时 URL
-// 凭据架构（2026-10-13）：生产走 authorizations 授权注入（fetch 第三参），parent_node 来自表单 baseLink 提取
+// execute 单测（v4 render-url 架构）：无网络层 mock（execute 不再 fetch），
+// 断言返回的渲染 URL 参数、文件名与错误码；声明层断言无授权、无 baseLink 配置项
 import { describe, it, expect, vi } from 'vitest';
 
 // vi.hoisted：工厂提升后仍可安全引用的共享句柄
 const h = vi.hoisted(() => {
-  const state: { capturedExecute?: (p: Record<string, unknown>, ctx: Record<string, any>) => Promise<any> } = {
-    capturedExecute: undefined,
-  };
+  const state: { capturedCfg?: any } = { capturedCfg: undefined };
   return state;
 });
 
@@ -16,7 +13,7 @@ vi.mock('@lark-opdev/block-basekit-server-api', async (importOriginal) => {
   // basekit 是 class 实例（方法在原型上不可枚举），用 Object.create 保留原型链再覆写 addField
   const basekitMock = Object.create(orig.basekit);
   basekitMock.addField = (cfg: any) => {
-    h.capturedExecute = cfg.execute;
+    h.capturedCfg = cfg;
   };
   return {
     ...orig,
@@ -26,165 +23,115 @@ vi.mock('@lark-opdev/block-basekit-server-api', async (importOriginal) => {
 
 import '../src/index';
 
-const capturedExecute = () => h.capturedExecute!;
+const capturedExecute = () => h.capturedCfg!.execute;
+const testContext = { logID: 'test-log-id' };
 
-// 生产模式 context：无 token/baseToken/disableCredential（对齐官方 context 字段表）
-function makeContext(tmpUrl?: string) {
-  const fetchCalls: { url: string; init?: any; authId?: string }[] = [];
-  const ctx = {
-    logID: 'test-log-id',
-    baseID: '7395539782238404612', // 生产是数字内部 id，非 app_token
-    fetch: async (url: string, init?: any, authId?: string) => {
-      fetchCalls.push({ url, init, authId });
-      // 模拟 upload_all 上传响应
-      if (url.includes('/drive/v1/medias/upload_all')) {
-        return { status: 200, json: async () => ({ code: 0, data: { file_token: 'mock_file_token' } }) };
-      }
-      // 模拟 batch_get_tmp_download_url 响应
-      if (url.includes('batch_get_tmp_download_url')) {
-        return {
-          status: 200,
-          json: async () => ({
-            data: { tmp_download_urls: [{ file_token: 'mock_file_token', tmp_download_url: tmpUrl ?? 'https://open.feishu.cn/tmp/mock-url' }] },
-          }),
-        };
-      }
-      return { status: 404, json: async () => ({}) };
-    },
-  };
-  return { ctx, fetchCalls };
+/** 从返回的渲染 URL 中取查询参数（searchParams 自动解码 + 号与百分号编码） */
+function queryOf(content: string): URLSearchParams {
+  return new URL(content).searchParams;
 }
 
-// 生产表单标准参数：baseLink 粘贴表格链接（新必填配置项）
-const baseParams = {
-  sourceField: 'ABC-1234567890',
-  baseLink: 'https://xxx.larkoffice.com/base/Pc9OpwAV4nLdU7lTy71tabc?table=tblG8WiF7PBVncAj&view=vew1',
-  mode: 'code128',
-  size: '400',
-  errorCorrection: 'M',
-};
+describe('声明层（v4：无授权、无表格链接配置项）', () => {
+  it('不声明 authorizations（关联账号步骤已废除）', () => {
+    expect(h.capturedCfg!.authorizations).toBeUndefined();
+  });
 
-describe('execute 附件闭环', () => {
-  it('ean13：code 0 + attachment/url + 文件名含完整 13 位码', async () => {
-    const { ctx } = makeContext();
+  it('formItems 仅 4 项且不含 baseLink（粘贴链接步骤已废除）', () => {
+    const keys = h.capturedCfg!.formItems.map((f: any) => f.itemId ?? f.key);
+    expect(keys).toEqual(['sourceField', 'mode', 'size', 'errorCorrection']);
+  });
+});
+
+describe('execute 渲染 URL 拼接', () => {
+  it('ean13：code 0 + type=ean13 + data 12 位 + 文件名含完整 13 位码', async () => {
     const r = await capturedExecute()(
-      { ...baseParams, sourceField: [{ type: 'text', text: '400638133393' }], mode: 'ean13' },
-      ctx,
+      { sourceField: '400638133393', mode: 'ean13' },
+      testContext,
     );
     expect(r.code).toBe(0);
     expect(r.data).toHaveLength(1);
-    expect(r.data[0].contentType).toBe('attachment/url');
-    expect(r.data[0].content).toMatch(/^https?:\/\//);
-    expect(r.data[0].name).toContain('4006381333931');
-    expect(r.data[0].name.endsWith('.png')).toBe(true);
-    expect(r.data[0].width).toBeGreaterThan(0);
+    const d = r.data[0];
+    expect(d.contentType).toBe('attachment/url');
+    expect(d.content).toMatch(/^https:\/\/qr\.snapdiff\.app\/api\/code\?/);
+    const q = queryOf(d.content);
+    expect(q.get('type')).toBe('ean13');
+    expect(q.get('data')).toBe('400638133393');
+    expect(q.get('size')).toBeNull(); // ean13 尺寸固定比例，无参数
+    expect(d.name).toBe('4006381333931-label.png'); // 含校验位 1
   });
 
-  it('qr：code 0 + attachment/url（baseLink 传裸 token 形态）', async () => {
-    const { ctx } = makeContext();
+  it('qr：type/data/size/ec 四参数齐全，中文与 & 特殊字符编码无损', async () => {
     const r = await capturedExecute()(
-      { ...baseParams, sourceField: 'https://example.com/p/1', mode: 'qr', baseLink: 'Pc9OpwAV4nLdU7lTy71tabc' },
-      ctx,
+      { sourceField: 'https://ex.com/p?a=1&b=订单 001', mode: 'qr', size: '300', errorCorrection: 'H' },
+      testContext,
     );
     expect(r.code).toBe(0);
-    expect(r.data[0].contentType).toBe('attachment/url');
+    const d = r.data[0];
+    const q = queryOf(d.content);
+    expect(q.get('type')).toBe('qr');
+    expect(q.get('data')).toBe('https://ex.com/p?a=1&b=订单 001');
+    expect(q.get('size')).toBe('300');
+    expect(q.get('ec')).toBe('H');
   });
 
-  it('code128：code 0 + attachment/url', async () => {
-    const { ctx } = makeContext();
-    const r = await capturedExecute()(baseParams, ctx);
+  it('code128：type/data/size 三参数，无 ec', async () => {
+    const r = await capturedExecute()(
+      { sourceField: 'ABC-1234567890', mode: 'code128', size: '500' },
+      testContext,
+    );
     expect(r.code).toBe(0);
-    expect(r.data[0].contentType).toBe('attachment/url');
+    const q = queryOf(r.data[0].content);
+    expect(q.get('type')).toBe('code128');
+    expect(q.get('data')).toBe('ABC-1234567890');
+    expect(q.get('size')).toBe('500');
+    expect(q.get('ec')).toBeNull();
   });
 
-  it('生产凭据：fetch 第三参带授权 id，upload headers 无裸 Authorization，parent_node=链接提取的 app_token', async () => {
-    const { ctx, fetchCalls } = makeContext();
-    const r = await capturedExecute()(baseParams, ctx);
-    expect(r.code).toBe(0);
-    expect(fetchCalls.length).toBe(2);
-    // 授权注入：第三参 = addField 声明的授权 id
-    expect(fetchCalls[0].authId).toBe('feishu_user_auth');
-    expect(fetchCalls[1].authId).toBe('feishu_user_auth');
-    // 凭证平台托管，代码不得携带裸 token 头
-    expect(fetchCalls[0].init.headers.Authorization).toBeUndefined();
-    // multipart body 里 parent_node 必须是 app_token（非数字 baseID）
-    const bodyStr = fetchCalls[0].init.body.toString();
-    expect(bodyStr).toContain('Pc9OpwAV4nLdU7lTy71tabc');
-    expect(bodyStr).not.toContain('7395539782238404612');
+  it('size/errorCorrection 缺省：URL 用默认 400/M', async () => {
+    const r = await capturedExecute()({ sourceField: 'hello', mode: 'qr' }, testContext);
+    const q = queryOf(r.data[0].content);
+    expect(q.get('size')).toBe('400');
+    expect(q.get('ec')).toBe('M');
   });
 
-  it('调试模式（disableCredential）且本机无 config.local.json：自动回退生产授权逻辑，正常出码', async () => {
-    // vitest 下 require('../../../config.local.json') 指向 feishu_table/ 无此文件 -> catch 回退，
-    // 对齐云端沙箱行为：授权注入 id 保持不变
-    const { ctx, fetchCalls } = makeContext();
-    const r = await capturedExecute()({ ...baseParams, ...{ disableCredential: true } } as any, { ...ctx, disableCredential: true });
-    expect(r.code).toBe(0);
-    expect(fetchCalls[0].authId).toBe('feishu_user_auth');
-  });
-
-  it('空值：code 0 + data []（不报错不生成）', async () => {
-    const { ctx } = makeContext();
-    const r = await capturedExecute()({ ...baseParams, sourceField: null }, ctx);
-    expect(r.code).toBe(0);
-    expect(r.data).toHaveLength(0);
-  });
-
-  it('EAN 错误校验位：InvalidArgument 1254406', async () => {
-    const { ctx } = makeContext();
-    const r = await capturedExecute()({ ...baseParams, sourceField: [{ type: 'text', text: '4006381333932' }], mode: 'ean13' }, ctx);
-    expect(r.code).toBe(1254406);
-    expect(r.data).toHaveLength(0);
-  });
-
-  it('code128 含中文：InvalidArgument 1254406', async () => {
-    const { ctx } = makeContext();
-    const r = await capturedExecute()({ ...baseParams, sourceField: '物料A001' }, ctx);
-    expect(r.code).toBe(1254406);
-  });
-
-  it('baseLink 缺失：InvalidArgument 1254406（表单问题非运行错误）', async () => {
-    const { ctx } = makeContext();
-    const { baseLink: _omit, ...noLink } = baseParams;
-    const r = await capturedExecute()(noLink as any, ctx);
-    expect(r.code).toBe(1254406);
-  });
-
-  it('baseLink 是纯数字 baseID（常见误填）：InvalidArgument 1254406', async () => {
-    const { ctx } = makeContext();
-    const r = await capturedExecute()({ ...baseParams, baseLink: '7395539782238404612' }, ctx);
-    expect(r.code).toBe(1254406);
-  });
-
-  it('上传 500（upload_all 无 file_token）：FieldCode.Error 1254500', async () => {
-    const { ctx } = makeContext();
-    const badCtx = {
-      ...ctx,
-      fetch: async (url: string) => {
-        if (url.includes('upload_all')) return { status: 500, json: async () => ({ code: 500, msg: 'server error' }) };
-        return { status: 404, json: async () => ({}) };
-      },
-    };
-    const r = await capturedExecute()(baseParams, badCtx);
-    expect(r.code).toBe(1254500);
-  });
-
-  it('tmp_download_url 拿不到（fetch 返回异常结构）：FieldCode.Error 1254500', async () => {
-    const { ctx } = makeContext();
-    const badCtx = {
-      ...ctx,
-      fetch: async () => ({ status: 403, json: async () => ({ code: 403, msg: 'forbidden' }) }),
-    };
-    const r = await capturedExecute()(baseParams, badCtx);
-    expect(r.code).toBe(1254500);
+  it('富文本段数组形态（FieldSelect Text 运行时结构）：拼接出码', async () => {
+    const r = await capturedExecute()(
+      { sourceField: [{ type: 'text', text: 'A-100' }, { type: 'text', text: '/华东' }], mode: 'qr' },
+      testContext,
+    );
+    const q = queryOf(r.data[0].content);
+    expect(q.get('data')).toBe('A-100/华东');
   });
 
   it('SingleSelect 表单值对象形态：归一化后正常出码', async () => {
-    const { ctx } = makeContext();
     const r = await capturedExecute()(
-      { ...baseParams, mode: { value: 'code128', label: 'Code128' }, size: { value: '300', label: '小' }, errorCorrection: { value: 'M', label: 'M' } },
-      ctx,
+      { sourceField: '400638133393', mode: { value: 'ean13', label: 'EAN-13 商品条码' } },
+      testContext,
     );
     expect(r.code).toBe(0);
-    expect(r.data[0].contentType).toBe('attachment/url');
+    expect(queryOf(r.data[0].content).get('type')).toBe('ean13');
+  });
+});
+
+describe('execute 空值与校验失败', () => {
+  it('空值：code 0 + data []（不报错不生成，对齐公式字段行为）', async () => {
+    const r = await capturedExecute()({ sourceField: '', mode: 'qr' }, testContext);
+    expect(r.code).toBe(0);
+    expect(r.data).toEqual([]);
+  });
+
+  it('EAN 错误校验位：InvalidArgument 1254406', async () => {
+    const r = await capturedExecute()({ sourceField: '4006381333932', mode: 'ean13' }, testContext);
+    expect(r.code).toBe(1254406);
+  });
+
+  it('code128 含中文：InvalidArgument 1254406', async () => {
+    const r = await capturedExecute()({ sourceField: '订单ABC', mode: 'code128' }, testContext);
+    expect(r.code).toBe(1254406);
+  });
+
+  it('未知对象结构字段值：InvalidArgument 1254406（禁止 [object Object]）', async () => {
+    const r = await capturedExecute()({ sourceField: { foo: 1 }, mode: 'qr' }, testContext);
+    expect(r.code).toBe(1254406);
   });
 });

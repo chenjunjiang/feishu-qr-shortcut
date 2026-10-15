@@ -1,6 +1,9 @@
 // 三码型输入校验与字段值归一化（纯函数，无副作用，全部可单测）
 // 错误文案不进这层：返回 i18nKey，execute 层查表翻译
 
+/** 码型（v4 起定义在本文件；图片生成已移至渲染服务 qr-render-api） */
+export type CodeMode = 'qr' | 'code128' | 'ean13';
+
 /** 校验结果：成功带归一化文本（EAN 时附校验位），失败带 i18n key 与插值参数 */
 export type ValidateResult =
   | { ok: true; normalized: string; checkDigit?: string }
@@ -21,6 +24,8 @@ export function normalizeSourceValue(v: unknown): ValidateResult {
     return { ok: false, i18nKey: 'errorEmpty' };
   }
   if (typeof v === 'string') {
+    // 空串/纯空白视为空值（空行静默不报错，走 execute 层 Success + [] 分支）
+    if (!v.trim()) return { ok: false, i18nKey: 'errorEmpty' };
     return { ok: true, normalized: v };
   }
   if (typeof v === 'number') {
@@ -89,21 +94,6 @@ export function validateEan13(text: string): ValidateResult {
   }
   // normalized 恒为 12 位（传给 bwip 由其补校验位出图）
   return { ok: true, normalized: d12, checkDigit: expected };
-}
-
-/** 提取多维表格 app_token：支持完整链接（.../base/TOKEN?table=...）或裸 token。
- *  生产 context 只有 baseID（数字，官方明示无法定位具体表格），upload_all 的 parent_node
- *  必须是 app_token（官方素材概述文档），只能由用户在配置表单粘贴表格链接获得 */
-export function extractAppToken(input: string): string | null {
-  const trimmed = (input || '').trim();
-  if (!trimmed) return null;
-  const linkMatch = trimmed.match(/\/base\/([A-Za-z0-9]+)/);
-  if (linkMatch) return linkMatch[1];
-  // 裸 token：字母开头的字母数字串（app_token 形如 Pc9OpwAV4nLdU7lTy71t6Kabcef），排除纯数字 baseID；
-  // 显式拒绝飞书其他 id 约定前缀（tbl 表 / vew 视图 / rec 记录 / fld 字段），防用户误填
-  if (/^(tbl|vew|rec|fld)[A-Za-z0-9]*$/.test(trimmed)) return null;
-  if (/^[A-Za-z][A-Za-z0-9]{14,}$/.test(trimmed)) return trimmed;
-  return null;
 }
 
 /** SingleSelect 表单值归一化：{value,label} 对象或字符串两形态（竞品 wwushi 踩坑点） */
