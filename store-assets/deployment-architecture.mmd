@@ -1,0 +1,6 @@
+graph LR
+    A[用户多维表格] -->|配置字段捷径| B[飞书 FaaS 沙箱<br>捷径本体·零凭据<br>拼接渲染 URL]
+    B --> C[飞书平台服务端<br>HTTPS 拉取图片]
+    C -->|HTTPS GET 渲染参数| D[渲染服务 qr.snapdiff.app<br>Vercel Serverless<br>无状态出图·无数据库]
+    D -->|PNG/JPEG| C
+    C --> E[转存为表格附件<br>单元格展示码图]
