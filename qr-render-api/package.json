@@ -1,0 +1,26 @@
+{
+  "name": "qr-render-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "二维码/条形码即时渲染服务：GET /api/code?type=qr|code128|ean13&data=... -> PNG（飞书字段捷径 attachment/url 数据源）",
+  "scripts": {
+    "dev": "vite-node dev-server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bwip-js": "4.11.4",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/qrcode": "^1.5.0",
+    "@vercel/node": "^3.0.0",
+    "typescript": "^4.9.5",
+    "vite-node": "^1.6.1",
+    "vitest": "^1.6.1"
+  }
+}
